@@ -557,7 +557,7 @@ class DBAccess():
         elif score_method == 'sum':
             exp_annotations = None
         else:
-            logger.warninging('score_method %s not supported' % score_method)
+            logger.warning('score_method %s not supported' % score_method)
             return None
 
         # print('annotations:')
@@ -621,7 +621,7 @@ class DBAccess():
             elif annotation_type == 'negative correlation':
                 ascore = 1
             else:
-                logger.warninging('unknown annotation type %s encountered (annotationid %d). skipped' % (annotation_type, cannotation['annotationid']))
+                logger.warning('unknown annotation type %s encountered (annotationid %d). skipped' % (annotation_type, cannotation['annotationid']))
                 continue
 
             # temp_details = deepcopy(details)
@@ -1011,7 +1011,7 @@ class DBAccess():
         rdata['get_all_exp_annotations'] = False
         res = self._get('sequences/get_fast_annotations', rdata)
         if res.status_code != 200:
-            logger.warninging('error getting fast annotations for sequence list. got status code %s' % res.status_code)
+            logger.warning('error getting fast annotations for sequence list. got status code %s' % res.status_code)
             raise ValueError('error getting fast annotations for sequence list. got status code %s' % res.status_code)
         res = res.json()
         logger.info('got %d annotations' % len(res['annotations']))
@@ -1063,9 +1063,9 @@ class DBAccess():
                         annotations.pop(cid)
                         ignored += 1
             if isinstance(max_id, int):
-                logger.warninging('ignoring %d annotation with id > max_id %d' % (ignored, max_id))
+                logger.warning('ignoring %d annotation with id > max_id %d' % (ignored, max_id))
             else:
-                logger.warninging('ignoring %d annotation with id not in max_id list %s' % (ignored, max_id))
+                logger.warning('ignoring %d annotation with id not in max_id list %s' % (ignored, max_id))
 
         total_annotations = 0
         for cseq_annotations in sequence_annotations.values():

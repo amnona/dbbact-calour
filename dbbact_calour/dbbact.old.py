@@ -783,7 +783,7 @@ class DBBact(Database):
         rdata['sequences'] = list(sequences)
         res = self._get('sequences/get_fast_annotations', rdata)
         if res.status_code != 200:
-            logger.warninging('error getting fast annotations for sequence list. got status code %s' % res.status_code)
+            logger.warning('error getting fast annotations for sequence list. got status code %s' % res.status_code)
             raise ValueError('error getting fast annotations for sequence list. got status code %s' % res.status_code)
         res = res.json()
 
@@ -840,7 +840,7 @@ class DBBact(Database):
         elif 'sequence' in annotation:
             address = '%s/sequence_annotations/%s' % (self.web_interface, annotation['sequence'])
         else:
-            logger.warninging('Cannot show annotation info since no annotationid/sequence')
+            logger.warning('Cannot show annotation info since no annotationid/sequence')
             return None
         return address
 
@@ -857,7 +857,7 @@ class DBBact(Database):
 
         address = self.get_annotation_website(annotation)
         if address is None:
-            logger.warninging('Cannot find dbBact info address. Aborting')
+            logger.warning('Cannot find dbBact info address. Aborting')
             return
         webbrowser.open(address, new=new)
 
@@ -2029,7 +2029,7 @@ class DBBact(Database):
             vals = exp.feature_metadata['_calour_diff_abundance_group'].unique()
             group1_name = vals[0]
             if len(vals) > 2:
-                logger.warninging('more than 2 values in _calour_diff_abundance_group field. showing first two')
+                logger.warning('more than 2 values in _calour_diff_abundance_group field. showing first two')
                 group2_name = 'NOT %s' % vals[0]
             else:
                 group2_name = vals[1]

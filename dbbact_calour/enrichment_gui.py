@@ -95,7 +95,7 @@ def show_enriched_terms_qt5(cdb, group1, group2=None, exp=None, max_id=None, gro
         all_features = set(group1).union(set(group2))
         bad_features = all_features.difference(exp_features)
         if len(bad_features) > 0:
-            logger.warninging('Some of the features for enrichment are not in the experiment. Ignoring %d features' % len(bad_features))
+            logger.warning('Some of the features for enrichment are not in the experiment. Ignoring %d features' % len(bad_features))
             group1 = list(set(group1).intersection(exp_features))
             group2 = list(set(group2).intersection(exp_features))
             if len(group1) == 0:
