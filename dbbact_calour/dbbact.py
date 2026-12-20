@@ -71,24 +71,49 @@ class DBBact(Database):
     db: DBAccess
         contains the calour independent dbbact access functions
     '''
-    def __init__(self, exp=None, dburl='https://api.dbbact.org', web_interface='https://dbbact.org', test_version=True):
+    def __init__(self, exp=None, dburl=None, web_interface=None, test_version=True, username=None, password=None, dbname='dbbact', **kwargs):
         '''
+        Calour passes all the keys of the database section in the calour config file
+        (i.e. [dbbact] or [dbbactv2]) as str parameters, and the section name as dbname.
+        A parameter that is None is read from the [dbbact] section of the calour config file,
+        and if not there, the default value is used.
+
         Parameters
         ----------
         exp : calour.Experiment, optional
             the experiment to link to
-        dburl: str, optional
-            the web address for the dbbact REST API
-        web_interface: str, optional
-            web address for the dbBact website (non REST API) - used for getting/showing dbBact information page
-        test_version: bool, optional
-            True (default) to test the dbbact_calour version against the dbBact server supported versions
+        dburl: str or None, optional
+            the web address for the dbbact REST API. Default is 'https://api.dbbact.org'
+        web_interface: str or None, optional
+            web address for the dbBact website (non REST API) - used for getting/showing dbBact information page.
+            Default is 'https://dbbact.org'
+        test_version: bool or str, optional
+            True (default) to test the dbbact_calour version against the dbBact server supported versions.
+            str values (from the config file) 'yes'/'true'/'1'/'on' are True, other values are False
+        username: str or None, optional
+            the dbBact username. None (and not in the config file) for anonymous user
+        password: str or None, optional
+            the dbBact password
+        dbname: str, optional
+            the calour database name (the calour config file section name, i.e. 'dbbact' / 'dbbactv2').
+            Used as the key for storing the per-experiment annotation cache (exp.databases[dbname]),
+            so different dbBact servers used on the same experiment do not share the cache
+        **kwargs: dict, optional
+            other calour config file section keys (i.e. module_name, class_name, min_version, skip_msg_study_info). Not used.
         '''
         super().__init__(database_name='dbBact', methods=['get', 'annotate', 'enrichment'])
-        username = get_config_value('username', section='dbbact')
-        password = get_config_value('password', section='dbbact')
-        dburl = get_config_value('dburl', section='dbbact', fallback=dburl)
-        web_interface = get_config_value('web_interface', section='dbbact', fallback=web_interface)
+        self.dbname = dbname
+        # explicit parameters take precedence over the [dbbact] config file section
+        if username is None:
+            username = get_config_value('username', section='dbbact')
+        if password is None:
+            password = get_config_value('password', section='dbbact')
+        if dburl is None:
+            dburl = get_config_value('dburl', section='dbbact', fallback='https://api.dbbact.org')
+        if web_interface is None:
+            web_interface = get_config_value('web_interface', section='dbbact', fallback='https://dbbact.org')
+        if isinstance(test_version, str):
+            test_version = test_version.strip().lower() in ('yes', 'true', '1', 'on')
         self.db = DBAccess(dburl=dburl, username=username, password=password, test_version=test_version)
         self.web_interface = web_interface
 
@@ -207,7 +232,7 @@ class DBBact(Database):
     def add_all_annotations_to_exp(self, exp, max_id=None, force=True, **kwargs):
         '''Get annotations for all sequences in experiment and store them in it
 
-        Stores all the annotation details in exp.databases['dbbact']. Stored key/values are:
+        Stores all the annotation details in exp.databases[self.dbname] (the calour database name, i.e. exp.databases['dbbact']). Stored key/values are:
         'sequence_terms' : dict of {sequence: list of terms}
             key is sequence, value is list of ontology terms present in the bacteria.
         'sequence_annotations' : dict of {sequence: list of annotationIDs}
@@ -240,18 +265,18 @@ class DBBact(Database):
         if not force:
             if exp is None:
                 return ''
-            if 'sequence_terms' in exp.databases['dbbact']:
+            if 'sequence_terms' in exp.databases[self.dbname]:
                 return ''
 
         logger.debug('Getting annotations for %d sequences' % len(exp.feature_metadata))
         sequence_terms, sequence_annotations, annotations, term_info, taxonomy = self.db.get_seq_list_fast_annotations(exp.feature_metadata.index.values, max_id=max_id, **kwargs)
-        if 'dbbact' not in exp.databases:
-            exp.databases['dbbact'] = {}
-        exp.databases['dbbact']['sequence_terms'] = sequence_terms
-        exp.databases['dbbact']['sequence_annotations'] = sequence_annotations
-        exp.databases['dbbact']['annotations'] = annotations
-        exp.databases['dbbact']['term_info'] = term_info
-        exp.databases['dbbact']['taxonomy'] = taxonomy
+        if self.dbname not in exp.databases:
+            exp.databases[self.dbname] = {}
+        exp.databases[self.dbname]['sequence_terms'] = sequence_terms
+        exp.databases[self.dbname]['sequence_annotations'] = sequence_annotations
+        exp.databases[self.dbname]['annotations'] = annotations
+        exp.databases[self.dbname]['term_info'] = term_info
+        exp.databases[self.dbname]['taxonomy'] = taxonomy
         logger.info('Added annotation data to experiment. Total %d annotations, %d ASVs' % (len(annotations), len(sequence_terms)))
         return ''
 
@@ -320,11 +345,11 @@ class DBBact(Database):
             # if annotations not yet in experiment - add them
             self.add_all_annotations_to_exp(exp, max_id=max_id, force=False, **kwargs)
             # and filter only the ones relevant for features
-            sequence_terms = exp.databases['dbbact']['sequence_terms']
-            sequence_annotations = exp.databases['dbbact']['sequence_annotations']
-            annotations = exp.databases['dbbact']['annotations']
-            term_info = exp.databases['dbbact']['term_info']
-            taxonomy = exp.databases['dbbact']['taxonomy']
+            sequence_terms = exp.databases[self.dbname]['sequence_terms']
+            sequence_annotations = exp.databases[self.dbname]['sequence_annotations']
+            annotations = exp.databases[self.dbname]['annotations']
+            term_info = exp.databases[self.dbname]['term_info']
+            taxonomy = exp.databases[self.dbname]['taxonomy']
         else:
             sequence_terms, sequence_annotations, annotations, term_info, taxonomy = self.db.get_seq_list_fast_annotations(features, max_id=max_id, **kwargs)
 
@@ -478,10 +503,10 @@ class DBBact(Database):
         # if annotations not yet in experiment - add them
         self.add_all_annotations_to_exp(exp, max_id=max_id, force=False)
         # get the dbbact annotations
-        sequence_terms = exp.databases['dbbact']['sequence_terms']
-        sequence_annotations = exp.databases['dbbact']['sequence_annotations']
-        annotations = exp.databases['dbbact']['annotations']
-        term_info = exp.databases['dbbact']['term_info']
+        sequence_terms = exp.databases[self.dbname]['sequence_terms']
+        sequence_annotations = exp.databases[self.dbname]['sequence_annotations']
+        annotations = exp.databases[self.dbname]['annotations']
+        term_info = exp.databases[self.dbname]['term_info']
 
         # filter
         keep_features = []
@@ -659,7 +684,7 @@ class DBBact(Database):
                 logger.info('Found %d experiments (%s) matching current experiment - ignoring them.' % (len(ignore_exp), ignore_exp))
         kwargs['ignore_exp'] = ignore_exp
 
-        res = self.db.term_enrichment(g1_features=features, g2_features=bg_features, all_annotations=deepcopy(exp.databases['dbbact']['annotations']), seq_annotations=exp.databases['dbbact']['sequence_annotations'], term_info=exp.databases['dbbact'].get('term_info'), term_type=term_type, **kwargs)
+        res = self.db.term_enrichment(g1_features=features, g2_features=bg_features, all_annotations=deepcopy(exp.databases[self.dbname]['annotations']), seq_annotations=exp.databases[self.dbname]['sequence_annotations'], term_info=exp.databases[self.dbname].get('term_info'), term_type=term_type, **kwargs)
         return res
 
     def background_enrich(self, terms, exp, ignore_exp=True, min_appearance=2, include_shared=True, alpha=0.1):
@@ -729,7 +754,7 @@ class DBBact(Database):
         aa = AmpliconExperiment(data=np.ones([len(samples), len(seqs)]), sample_metadata=samples, feature_metadata=features).normalize()
         bb = exp.join_experiments(aa, field='pita', prefixes=['e1', 'e2'])
         logger.info('getting annotations for %d sequences' % len(bb.feature_metadata))
-        bb = bb.add_terms_to_features('dbbact')
+        bb = bb.add_terms_to_features(self.dbname)
         logger.info('copying exp info')
         bb.info = exp.info.copy()
         logger.info('Calculating diff. abundance')
@@ -802,7 +827,7 @@ class DBBact(Database):
                 logger.info('Found %d experiments (%s) matching current experiment - ignoring them.' % (len(ignore_exp), ignore_exp))
         kwargs['ignore_exp'] = ignore_exp
 
-        res = self.db.get_term_enriched_annotations(g1_features=features, g2_features=bg_features, all_annotations=exp.databases['dbbact']['annotations'], seq_annotations=exp.databases['dbbact']['sequence_annotations'], **kwargs)
+        res = self.db.get_term_enriched_annotations(g1_features=features, g2_features=bg_features, all_annotations=exp.databases[self.dbname]['annotations'], seq_annotations=exp.databases[self.dbname]['sequence_annotations'], **kwargs)
         return res
 
     def get_terms_exp(self, term, exp, features=None, max_id=None, strip_terms=True):
@@ -834,7 +859,7 @@ class DBBact(Database):
         self.add_all_annotations_to_exp(exp, max_id=max_id, force=False)
         if features is None:
             features = exp.feature_metadata.index.values
-        tmat, tanno, tseqs = self.db.get_term_annotations(term, features, exp.databases['dbbact']['sequence_annotations'], exp.databases['dbbact']['annotations'])
+        tmat, tanno, tseqs = self.db.get_term_annotations(term, features, exp.databases[self.dbname]['sequence_annotations'], exp.databases[self.dbname]['annotations'])
         newexp = AmpliconExperiment(tmat.T, sample_metadata=tanno, feature_metadata=tseqs)
         return newexp
 
@@ -927,7 +952,7 @@ class DBBact(Database):
         all_seqs = features.copy()
         all_seqs.extend(group2_features)
         self.add_all_annotations_to_exp(exp, force=False)
-        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases['dbbact']['sequence_annotations'], exp.databases['dbbact']['annotations'])
+        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases[self.dbname]['sequence_annotations'], exp.databases[self.dbname]['annotations'])
         seq_group = np.ones(len(all_seqs))
         seq_group[:len(features)] = 0
         tseqs['group'] = seq_group
@@ -989,7 +1014,7 @@ class DBBact(Database):
             diff_title_high = []
             diff_title_low = []
             all_title = []
-            cannotation = exp.databases['dbbact']['annotations'][canno['annotationid']]
+            cannotation = exp.databases[self.dbname]['annotations'][canno['annotationid']]
             for cdetailtype, cdetailterm in cannotation['details']:
                 if cdetailtype == 'all':
                     all_title.append(cdetailterm)
@@ -1017,7 +1042,7 @@ class DBBact(Database):
             term = term[1:]
         all_seqs = features.copy()
         all_seqs.extend(group2_features)
-        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases['dbbact']['sequence_annotations'], exp.databases['dbbact']['annotations'])
+        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases[self.dbname]['sequence_annotations'], exp.databases[self.dbname]['annotations'])
         seq_group = np.ones(len(all_seqs))
         seq_group[:len(features)] = 0
         tseqs['group'] = seq_group
@@ -1409,7 +1434,7 @@ class DBBact(Database):
 
         res = self.add_all_annotations_to_exp(exp, max_id=max_id)
 
-        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases['dbbact']['sequence_annotations'], exp.databases['dbbact']['annotations'])
+        tmat, tanno, tseqs = self.db.get_term_annotations(term, all_seqs, exp.databases[self.dbname]['sequence_annotations'], exp.databases[self.dbname]['annotations'])
         seq_group = np.ones(len(all_seqs))
         seq_group[:len(group1)] = 0
         tseqs['group'] = seq_group
@@ -1641,8 +1666,8 @@ class DBBact(Database):
         # get the term/annotation scores
         # we store it in feature_terms:
         # dict of {feature:str, list of tuples of (term:str, score:float)}, key is feature, value is list of (term, score)
-        all_annotations = exp.databases['dbbact']['annotations']
-        seq_annotations = exp.databases['dbbact']['sequence_annotations']
+        all_annotations = exp.databases[self.dbname]['annotations']
+        seq_annotations = exp.databases[self.dbname]['sequence_annotations']
         if term_type == 'term':
             feature_terms = self.db._get_all_term_counts(exp_features, seq_annotations, all_annotations, ignore_exp=ignore_exp, score_method=score_method, use_term_pairs=use_term_pairs)
         elif term_type == 'parentterm':
@@ -1841,10 +1866,10 @@ class DBBact(Database):
             # if annotations not yet in experiment - add them
             self.add_all_annotations_to_exp(exp, max_id=max_id, force=False)
             # and filter only the ones relevant for features
-            sequence_terms = exp.databases['dbbact']['sequence_terms']
-            sequence_annotations = exp.databases['dbbact']['sequence_annotations']
-            annotations = exp.databases['dbbact']['annotations']
-            term_info = exp.databases['dbbact']['term_info']
+            sequence_terms = exp.databases[self.dbname]['sequence_terms']
+            sequence_annotations = exp.databases[self.dbname]['sequence_annotations']
+            annotations = exp.databases[self.dbname]['annotations']
+            term_info = exp.databases[self.dbname]['term_info']
             if features is None:
                 features = exp.feature_metadata.index.values
         else:
@@ -2086,9 +2111,9 @@ class DBBact(Database):
         # if annotations not yet in experiment - add them
         self.add_all_annotations_to_exp(exp, max_id=max_id, force=force)
         # and filter only the ones relevant for features
-        sequence_annotations = exp.databases['dbbact']['sequence_annotations']
-        annotations = exp.databases['dbbact']['annotations']
-        term_info = exp.databases['dbbact']['term_info']
+        sequence_annotations = exp.databases[self.dbname]['sequence_annotations']
+        annotations = exp.databases[self.dbname]['annotations']
+        term_info = exp.databases[self.dbname]['term_info']
 
         # get the current experimentID to ignore if ignore_exp is True
         if ignore_exp is True:
@@ -2403,7 +2428,7 @@ class DBBact(Database):
         from sklearn.decomposition import PCA
 
         logger.info('Calculating per-ASV term scores')
-        db = ca.database._get_database_class('dbbact')
+        db = ca.database._get_database_class(self.dbname)
         term_exp = db.sample_term_scores(exp, term_type=term_type, ignore_exp=ignore_exp, freq_weight=freq_weight, max_id=max_id, **kwargs)
         # get rid of features not present in any sample (if we used min_term_score)
         term_exp = term_exp.filter_sum_abundance(0, strict=True)

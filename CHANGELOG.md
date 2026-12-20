@@ -1,3 +1,11 @@
+## v2026.12.20 (2026-12-20)
+
+### Feat
+
+- DBBact() accepts username and password parameters, and **kwargs (the other calour config file section keys calour passes, i.e. module_name - currently not used). Explicit dburl / web_interface / username / password parameters now take precedence over the [dbbact] section of the calour config file (previously the config file value overrode dburl / web_interface). Together with calour passing the database config section keys to the constructor, this enables using a database section other than [dbbact] (i.e. [dbbactv2]) with its own server and user
+- The per-experiment annotation cache is stored in exp.databases[dbname] (dbname is the calour database name / config section name passed by calour, default 'dbbact') instead of always exp.databases['dbbact'], so using two dbBact servers (i.e. dbbact and dbbactv2) on the same experiment does not mix their annotations
+- test_version accepts a str ('yes'/'true'/'1'/'on' are True) so it can be set from the calour config file
+
 ## v1.15.0 (2023-04-19)
 
 ### Fix

@@ -264,7 +264,10 @@ def test_user_password(db):
         the database interface class.
     '''
     logger.debug('Testing if user/pwd in config file')
-    username = get_config_value('username', section='dbbact')
+    # the username may have been set from the calour config database section (i.e. [dbbactv2])
+    username = db.username
+    if username is None:
+        username = get_config_value('username', section='dbbact')
     if username is not None:
         logger.debug('found user %s' % username)
         return

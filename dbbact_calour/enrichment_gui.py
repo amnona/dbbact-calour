@@ -75,9 +75,9 @@ def show_enriched_terms_qt5(cdb, group1, group2=None, exp=None, max_id=None, gro
     else:
         # add all annotations to experiment if not already added
         cdb.add_all_annotations_to_exp(exp, max_id=max_id, force=False)
-        all_annotations = exp.databases['dbbact']['annotations']
-        seq_annotations = exp.databases['dbbact']['sequence_annotations']
-        term_info = exp.databases['dbbact'].get('term_info')
+        all_annotations = exp.databases[cdb.dbname]['annotations']
+        seq_annotations = exp.databases[cdb.dbname]['sequence_annotations']
+        term_info = exp.databases[cdb.dbname].get('term_info')
 
         # prepare group2 by taking all features from exp that are not in group1
         if group2 is None:
