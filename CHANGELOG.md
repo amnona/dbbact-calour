@@ -1,3 +1,10 @@
+## v2026.12.25 (2026-12-25)
+
+### Fix
+
+- Annotation details whose ontology term has an empty name in dbBact (e.g. chebi:18248) now use the term's ontology id as the term name, and empty names are removed from the annotation parents. Previously the enrichment analysis treated the empty string as a real term (shown as an empty or "LOWER IN " term)
+- The enrichment term list logs a warning for an empty term instead of printing "EMPTY????"
+
 ## v2026.12.20 (2026-12-20)
 
 ### Feat

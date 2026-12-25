@@ -957,6 +957,51 @@ class DBAccess():
         logger.warning(res.content)
         return res.content, None
 
+    def _fix_empty_terms(self, annotations):
+        '''Replace empty term names in annotation details with the term's ontology id, and remove empty names from the parents.
+
+        Some ontology terms in dbBact have an empty description (e.g. chebi:18248), so the server returns
+        details such as ['high', '', 'chebi:18248'], and empty names in the annotation parents.
+        An empty term string is treated as a real term by the enrichment analysis (shown as an empty or "LOWER IN " term).
+
+        Parameters
+        ----------
+        annotations: dict of {annotationid (str or int): annotation (dict)}
+            the annotations as returned from the dbBact REST API. Changed in place.
+
+        Returns
+        -------
+        int
+            the number of annotation details that had an empty term name
+        '''
+        num_fixed = 0
+        for cannotation in annotations.values():
+            # the ontology ids used instead of the empty names, by detail type (high/low/all)
+            replaced = defaultdict(list)
+            new_details = []
+            for cdetail in cannotation.get('details', []):
+                cterm = cdetail[1]
+                if cterm is not None and len(str(cterm).strip()) > 0:
+                    new_details.append(cdetail)
+                    continue
+                num_fixed += 1
+                # use the ontology id as the term name if we have it, otherwise drop the detail
+                if len(cdetail) > 2 and cdetail[2]:
+                    cdetail = list(cdetail)
+                    cdetail[1] = cdetail[2]
+                    new_details.append(cdetail)
+                    replaced[cdetail[0]].append(cdetail[1])
+            if 'details' in cannotation:
+                cannotation['details'] = new_details
+            # the parents of each type include the detail terms themselves, so replace them there too
+            for ctype, cterms in cannotation.get('parents', {}).items():
+                new_terms = [x for x in cterms if x is not None and len(str(x).strip()) > 0]
+                for cid in replaced.get(ctype, []):
+                    if cid not in new_terms:
+                        new_terms.append(cid)
+                cannotation['parents'][ctype] = new_terms
+        return num_fixed
+
     def get_seq_list_fast_annotations(self, sequences, get_taxonomy=False, get_parents=False, get_term_info=True, max_id=None):
         '''Get annotations for all sequences in list using compact format and with parent ontology terms
 
@@ -1015,6 +1060,9 @@ class DBAccess():
             raise ValueError('error getting fast annotations for sequence list. got status code %s' % res.status_code)
         res = res.json()
         logger.info('got %d annotations' % len(res['annotations']))
+        num_fixed = self._fix_empty_terms(res['annotations'])
+        if num_fixed > 0:
+            logger.debug('%d annotation details had an empty term name. Using the ontology id instead' % num_fixed)
 
         sequence_terms = {}
         sequence_annotations = {}
@@ -1527,7 +1575,7 @@ class DBAccess():
         orig_term_list = term_list.copy()
         for cterm in term_list:
             if len(cterm) == 0:
-                print('EMPTY????')
+                logger.warning('Empty term found in enrichment term list')
                 cterm = 'EMPTY???'
             if cterm[0] == '-':
                 ccterm = 'LOWER IN ' + cterm[1:]
