@@ -1680,7 +1680,7 @@ class DBBact(Database):
                     feature_terms[cfeature] = []
                 feature_terms[cfeature].extend(cvals)
         elif term_type == 'fscore':
-            res = self.get_exp_feature_stats(exp, ignore_exp=None, term_info=None, term_types='single', threshold=None, max_id=None)
+            res = self.get_exp_feature_stats(exp, ignore_exp=ignore_exp, term_info=None, term_types='single', threshold=None, max_id=max_id)
             feature_terms = defaultdict(list)
             for cseq, cres in res.items():
                 scores = cres['fscore']
