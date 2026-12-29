@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from calour.dsfdr import dsfdr
+from calour._doc import ds
 from .term_pairs import get_enrichment_score
 
 from . import __version__
@@ -1002,11 +1003,12 @@ class DBAccess():
                 cannotation['parents'][ctype] = new_terms
         return num_fixed
 
+    @ds.get_sections(base='db_access.get_seq_list_fast_annotations')
     def get_seq_list_fast_annotations(self, sequences, get_taxonomy=False, get_parents=False, get_term_info=True, max_id=None):
         '''Get annotations for all sequences in list using compact format and with parent ontology terms
 
-        Params
-        ------
+        Parameters
+        ----------
         sequences : list of str
             The list of DNA sequences to get the annotations for
         get_taxonomy: bool, optional

@@ -56,8 +56,13 @@ from calour.database import Database
 from calour.experiment import Experiment
 from calour.amplicon_experiment import AmpliconExperiment
 import calour as ca
+from calour._doc import ds
 
 logger = getLogger(__name__)
+
+# the get_seq_list_fast_annotations() parameters docs, for reuse in methods passing **kwargs to it.
+# without the parameters these methods document themselves
+ds.delete_params('db_access.get_seq_list_fast_annotations.parameters', 'sequences', 'max_id')
 
 
 class DBBact(Database):
@@ -229,6 +234,7 @@ class DBBact(Database):
             return
         webbrowser.open(address, new=new)
 
+    @ds.with_indent(8)
     def add_all_annotations_to_exp(self, exp, max_id=None, force=True, **kwargs):
         '''Get annotations for all sequences in experiment and store them in it
 
@@ -253,8 +259,10 @@ class DBBact(Database):
         force: bool, optional
             if True, force re-adding the annotations to the experiment
             if False, add annotations only if not already added
-        **kwargs:
-            extra parameters to pass to get_seq_list_fast_annotations()
+
+        Keyword Arguments
+        -----------------
+        %(db_access.get_seq_list_fast_annotations.parameters.no_sequences|max_id)s
 
         Returns
         -------
@@ -299,6 +307,7 @@ class DBBact(Database):
         res = dbannotation.annotate_bacteria_gui(self, features, exp)
         return res
 
+    @ds.with_indent(8)
     def get_feature_terms(self, features, exp=None, term_type=None, ignore_exp=None, term_method=('single'), max_id=None, get_contaminant=None, **kwargs):
         '''Get dict of terms scores per feature.
         Used for the dbBact database.add_terms_to_features() function
@@ -327,12 +336,13 @@ class DBBact(Database):
                 'pairs': get the term pairs for each feature (i.e. 'feces+homo sapiens', etc.)
         max_id: int or None, optional
             if not None, limit results to annotation ids <= max_id
-        get_contaminants: int or None, optional
-            if not None, add 'contaminant' term to all features that are observed in at least get_contaminants annotations as contaminantion
+        get_contaminant: int or None, optional
+            if not None, add 'contaminant' term to all features that are observed in at least get_contaminant annotations as contaminantion
             (instead of the other terms)
-        kwargs:
-            Parameters to pass to db_access.get_seq_list_fast_annotations. can include:
-            get_taxonomy=False, get_parents=False, get_term_info=True
+
+        Keyword Arguments
+        -----------------
+        %(db_access.get_seq_list_fast_annotations.parameters.no_sequences|max_id)s
 
         Returns
         -------
