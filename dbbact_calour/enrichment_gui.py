@@ -5,11 +5,14 @@ from PyQt5.QtWidgets import QVBoxLayout, QListWidget, QDialogButtonBox, QHBoxLay
 import numpy as np
 
 from .dbannotation import init_qt5
+from . import db_access  # noqa: F401 - registers the term_enrichment() parameters docs in ds
 from calour.util import get_config_value
+from calour._doc import ds
 
 logger = getLogger(__name__)
 
 
+@ds.with_indent(4)
 def show_enriched_terms_qt5(cdb, group1, group2=None, exp=None, max_id=None, group1_name=None, group2_name=None, **kwargs):
     '''Show enriched terms between group1 and group2 using a qt5 GUI
 
@@ -31,35 +34,14 @@ def show_enriched_terms_qt5(cdb, group1, group2=None, exp=None, max_id=None, gro
         If None, annotations are always queried from dbbact from each group and not stored for further queries.
     max_id: int or None, optional
         if not None, limit results to annotation ids <= max_id
-    **kwargs: additional parameters supplied to db_access.term_enrichment(). These include:
-    term_type : str or None (optional)
-        The type of annotation data to test for enrichment
-        options are:
-        'term' - ontology terms associated with each feature.
-        'parentterm' - ontology terms including parent terms associated with each feature.
-        'annotation' - the full annotation strings associated with each feature
-        'combined' - combine 'term' and 'annotation'
+
+    Keyword Arguments
+    -----------------
     ignore_exp: list of int or None or True, optional
         List of experiments to ignore in the analysis
         True to ignore annotations from the current experiment
         None (default) to use annotations from all experiments including the current one
-    min_appearances : int (optional)
-        The minimal number of times a term appears in order to include in output list.
-    fdr_method : str (optional)
-        The FDR method used for detecting enriched terms (permutation test). options are:
-        'dsfdr' (default): use the discrete FDR correction
-        'bhfdr': use Benjamini Hochbert FDR correction
-    score_method : str (optional)
-        The score method used for calculating the term score. Options are:
-        'all_mean' (default): mean over each experiment of all annotations containing the term
-        'sum' : sum of all annotations (experiment not taken into account)
-        'card_mean': use a null model keeping the number of annotations per each bacteria
-    random_seed: int or None
-        int to specify the random seed for numpy.random.
-    use_term_pairs: bool, optional
-        True to also test enrichment in pairs of terms (i.e. homo sapiens+feces, etc.)
-    focus_terms: list of str or None, optional
-        if not None, use only annotations containing all the terms in focus_terms
+    %(db_access.term_enrichment.parameters.no_g1_features|g2_features|all_annotations|seq_annotations|term_info|ignore_exp|method|transform_type)s
     '''
     if group1_name is None:
         group1_name = 'Group1'

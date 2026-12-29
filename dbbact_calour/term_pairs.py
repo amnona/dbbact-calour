@@ -5,6 +5,8 @@ from logging import getLogger, NOTSET, basicConfig
 from logging.config import fileConfig
 from . import get_resource_filename
 
+from calour._doc import ds
+
 import numpy as np
 import scipy as sp
 
@@ -39,6 +41,7 @@ def debug(level, msg):
 		logger.warning(msg)
 
 
+@ds.get_sections(base='term_pairs.get_enrichment_score')
 def get_enrichment_score(annotations, seqannotations, ignore_exp=[], term_info=None, term_types=('single'), threshold=None, dbbact_server_url='https://api.dbbact.org', low_number_correction=0):
 	'''Get f score, recall and precision for set of annotations
 
@@ -46,7 +49,7 @@ def get_enrichment_score(annotations, seqannotations, ignore_exp=[], term_info=N
 	----------
 	annotations: dict of {annotationid (str): annotation(dict)}
 	seqannotations: list of (seqid, [annotation ids])
-	ingore_exp: list of str, optional
+	ignore_exp: list of str, optional
 		list of experiment ids to ignore in the analysis
 	term_info: dict of {term (str): details {"total_annotations": float, "total_sequences": float}} (see dbbact rest-api /ontology/get_term_stats) or None, optional
 		The statistics about each term. if None, the function will contact dbbact to get the term_info
@@ -129,7 +132,7 @@ def get_term_total_counts(annotations, seqannotations, ignore_exp=[], term_types
 	----------
 	annotations: dict of {annotationid (str): annotation(dict)}
 	seqannotations: list of (seqid, [annotation ids])
-	ingore_exp: list of str, optional
+	ignore_exp: list of str, optional
 		list of experiment ids to ignore in the analysis
 
 	Returns

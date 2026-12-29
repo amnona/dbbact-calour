@@ -32,6 +32,10 @@ from . import __version__
 
 logger = getLogger(__name__)
 
+# the calour dsfdr() parameters docs, for reuse in methods passing **kwargs to it
+ds.get_sections(dsfdr.__doc__, base='dsfdr')
+ds.delete_params('dsfdr.parameters', 'data', 'labels')
+
 
 def parse_version(version):
     '''Return a comparable representation of a package version.'''
@@ -341,6 +345,7 @@ class DBAccess():
         cdesc = cdesc.replace('\n', ' ')
         return cdesc
 
+    @ds.get_sections(base='db_access.get_seq_annotation_strings', sections=['Parameters', 'Returns'])
     def get_seq_annotation_strings(self, sequence, max_id=None, get_summary=True, sort_order=('other', 'contamination', 'diffexp', 'dominant', 'common')):
         '''Get nice string summaries of annotations for a given sequence
 
@@ -1132,6 +1137,7 @@ class DBAccess():
 
         return sequence_terms, sequence_annotations, res['annotations'], res['term_info'], taxdict
 
+    @ds.get_sections(base='db_access.delete_annotation', sections=['Parameters', 'Returns'])
     def delete_annotation(self, data):
         '''Delete the annotation from the database
         Tries to delete the annotation using the username/password from the config file.
@@ -1344,6 +1350,7 @@ class DBAccess():
                     break
         return term_idx, num_enriched_exps, num_total_exps
 
+    @ds.get_sections(base='db_access.term_enrichment')
     def term_enrichment(self, g1_features, g2_features, all_annotations, seq_annotations, term_info=None, term_type='term', ignore_exp=None, min_appearances=0,
                         fdr_method='dsfdr', score_method='all_mean', random_seed=None, use_term_pairs=False, alpha=0.1,
                         method='meandiff', transform_type='rankdata', numperm=1000, min_exps=1, add_single_exp_warning=True, num_results_needed=0, focus_terms=None, focus_negate=None):
@@ -1394,6 +1401,10 @@ class DBAccess():
             int to specify the random seed for numpy.random.
         use_term_pairs: bool, optional
             True to also test enrichment in pairs of terms (i.e. homo sapiens+feces, etc.)
+        alpha: float, optional
+            the FDR level for the enrichment test. Only terms passing it are returned
+        numperm: int, optional
+            the number of random permutations to use for the enrichment test
         min_exps: int, optional
             the minimal number of experiments a term appears in in order to include in results (default = 1 so all are shown)
         add_single_exp_warning: bool, optional
@@ -2251,6 +2262,7 @@ class DBAccess():
         cscore = common / (len(term1_f) + len(term2_f))
         logger.debug('term1 features %d, term2 features %d, common %d, score %f' % (len(term1_f), len(term2_f), common, cscore))
 
+    @ds.with_indent(8)
     def count_enriched_exps(self, term, g1features, g2features, seq_annotations, annotations, ignore_exp=None, **kwargs):
         '''Get experiments with enriched term annotations for a given term.
 
@@ -2264,9 +2276,10 @@ class DBAccess():
         annotations: dict of {annotationsid(int): }
         ignore_exp: list or None, optional
             experiment ids to ignore when counting
-        **kwargs:
-            parameters for dsfdr. can include:
-            method=method, transform_type=transform_type, alpha=alpha, numperm=numperm, fdr_method=fdr_method
+
+        Keyword Arguments
+        -----------------
+        %(dsfdr.parameters.no_data|labels)s
 
         Returns
         -------
@@ -2355,6 +2368,7 @@ class DBAccess():
             return None
         return res['region']
 
+    @ds.get_sections(base='db_access.remove_features_from_annotation', sections=['Parameters', 'Returns'])
     def remove_features_from_annotation(self, features, data):
         '''remove a set of features from a given annotation
         Tries to remove the features from the annotation using the username/password from the config file.
@@ -2414,3 +2428,15 @@ class DBAccess():
             return msg
         logger.info('experiment %d deleted' % expid)
         return ''
+
+
+# parameters docs for reuse (using docrep) in functions passing **kwargs to the DBAccess methods.
+# Each is without the parameters that the calling function sets or documents by itself.
+# for DBBact.add_all_annotations_to_exp(), DBBact.get_feature_terms()
+ds.delete_params('db_access.get_seq_list_fast_annotations.parameters', 'sequences', 'max_id')
+# for DBBact.enrichment()
+ds.delete_params('db_access.term_enrichment.parameters', 'g1_features', 'g2_features', 'all_annotations', 'seq_annotations', 'term_info', 'ignore_exp', 'term_type')
+# for DBBact.sample_to_many_enrich()
+ds.delete_params('db_access.term_enrichment.parameters', 'g1_features', 'g2_features', 'all_annotations', 'seq_annotations', 'term_info', 'ignore_exp', 'alpha')
+# for DBBact.show_enrichment_qt5(), enrichment_gui.show_enriched_terms_qt5()
+ds.delete_params('db_access.term_enrichment.parameters', 'g1_features', 'g2_features', 'all_annotations', 'seq_annotations', 'term_info', 'ignore_exp', 'method', 'transform_type')

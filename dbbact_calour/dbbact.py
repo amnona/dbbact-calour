@@ -60,10 +60,6 @@ from calour._doc import ds
 
 logger = getLogger(__name__)
 
-# the get_seq_list_fast_annotations() parameters docs, for reuse in methods passing **kwargs to it.
-# without the parameters these methods document themselves
-ds.delete_params('db_access.get_seq_list_fast_annotations.parameters', 'sequences', 'max_id')
-
 
 class DBBact(Database):
     '''Interface the dbBact database with calour Experiment
@@ -156,18 +152,13 @@ class DBBact(Database):
         if reset and username is None and password is None:
             raise ValueError('reset not implemented yet')
 
+    @ds.with_indent(8)
     def get_seq_annotation_strings(self, *kargs, **kwargs):
         '''Get a list of strings describing the sequence annotations, and the annotations details
 
         Parameters
         ----------
-        sequence : str
-            the DNA sequence to query the annotation strings about
-        max_id: int or None, optional
-            if not None, limit results to annotation ids <= max_id
-        get_summary: bool, optional
-            True (default) to get summary of all annotations in the first 3 results of the function (see output details)
-            False to just get the annotations
+        %(db_access.get_seq_annotation_strings.parameters)s
 
         Returns
         -------
@@ -186,10 +177,34 @@ class DBBact(Database):
         '''
         return self.db.get_seq_annotation_strings(*kargs, **kwargs)
 
+    @ds.with_indent(8)
     def delete_annotation(self, *kargs, **kwargs):
+        '''Delete the annotation from the database
+        A user can only delete annotations they created or anonymous annotations.
+
+        Parameters
+        ----------
+        %(db_access.delete_annotation.parameters)s
+
+        Returns
+        -------
+        %(db_access.delete_annotation.returns)s
+        '''
         return self.db.delete_annotation(*kargs, **kwargs)
 
+    @ds.with_indent(8)
     def remove_features_from_annotation(self, *kargs, **kwargs):
+        '''Remove a set of features from a given annotation
+        A user can only change annotations they created or anonymous annotations.
+
+        Parameters
+        ----------
+        %(db_access.remove_features_from_annotation.parameters)s
+
+        Returns
+        -------
+        %(db_access.remove_features_from_annotation.returns)s
+        '''
         return self.db.remove_features_from_annotation(*kargs, **kwargs)
 
     def get_annotation_website(self, annotation):
@@ -571,6 +586,7 @@ class DBBact(Database):
         from . import dbannotation
         dbannotation.update_annotation_gui(self, annotation, exp)
 
+    @ds.with_indent(8)
     def enrichment(self, exp, features, bg_features=None, max_id=None, term_type='term', **kwargs):
         '''Get the list of enriched terms in features compared to all other features in exp.
 
@@ -596,44 +612,13 @@ class DBBact(Database):
             'annotation' - the full annotation strings associated with each feature
             'combined' - combine 'term' and 'annotation'
 
-        **kwargs: additional parameters supplied to db_access.term_enrichment(). These include:
+        Keyword Arguments
+        -----------------
         ignore_exp: list of int or None or True, optional
             List of experiments to ignore in the analysis
             True to ignore annotations from the current experiment
             None (default) to use annotations from all experiments including the current one
-        min_appearances : int (optional)
-            The minimal number of experiments a term is enriched in, in order to include in output.
-            NOTE: can slow down computation! use with nun_results_needed to speed up.
-        fdr_method : str (optional)
-            The FDR method used for detecting enriched terms (permutation test). options are:
-            'dsfdr' (default): use the discrete FDR correction
-            'bhfdr': use Benjamini Hochbert FDR correction
-        score_method : str (optional)
-            The score method used for calculating the term score. Options are:
-            'all_mean' (default): mean over each experiment of all annotations containing the term
-            'sum' : sum of all annotations (experiment not taken into account)
-            'card_mean': use a null model keeping the number of annotations per each bacteria
-        random_seed: int or None
-            int to specify the random seed for numpy.random.
-        use_term_pairs: bool, optional
-            True to also test enrichment in pairs of terms (i.e. homo sapiens+feces, etc.)
-        transform_type: str, optional
-            the data trasformation to use before calculating the dsFDR. For options see dsfdr.dsfdr()
-        method: str or None, optional
-            'card_mean': use a null model keeping the number of annotations per each bacteria (useful for comparison to background sequences). NOTE: use transfrom_type=None for this method.
-            otherwise, use as method for dsfdr.dsfdr() (i.e. 'meandiff')
-        min_exps: int, optional
-            the minimal number of experiments a term appears in in order to include in results (default = 1 so all are shown)
-        add_single_exp_warning: bool, optional
-            True to add a warning to terms present in one experiment, False to not add this warning
-        num_results_needed: int, optional
-            if min_appearances supplied, use this to speed up calculation by looking at terms in sorted (effect size) order until num_results_needed are met at each end
-            0 to calculate for all
-            NOTE: using this keeps only num_results_needed significant terms!
-        focus_terms: list of str or None, optional
-            if not None, use only annotations containing all the terms in focus_terms
-        focus_negate: list of str or None, optional
-            if not None, throw away annotations with any of the focus_negate terms
+        %(db_access.term_enrichment.parameters.no_g1_features|g2_features|all_annotations|seq_annotations|term_info|ignore_exp|term_type)s
 
         Returns
         -------
@@ -1605,6 +1590,7 @@ class DBBact(Database):
         dd = newexp.diff_abundance(field, value1, value2, fdr_method=fdr_method, transform='log2data', alpha=alpha, random_seed=random_seed)
         return dd
 
+    @ds.get_sections(base='dbbact.sample_term_scores')
     def sample_term_scores(self, exp, term_type='term', ignore_exp=None, min_term_score=0, score_method='all_mean', freq_weight='log', use_term_pairs=False, max_id=None, axis='s', min_appearances=None, use_precision=True):
         '''Get the matrix of term scores for each sample in the experiment.
 
@@ -1642,13 +1628,15 @@ class DBBact(Database):
                 'log' : use the log2 of the frequency
                 'binary' : use the presence/absence of the feature
                 'rank' : use the rank of each feature across samples
-        Use_term_pairs: bool, optional
+        use_term_pairs: bool, optional
             True to get all term pair annotations (i.e. human+feces etc.)
         max_id: int or None, optional
             if not None, limit results to annotation ids <= max_id
         axis: str or int, optional
             's' or 1 to return per-sample term scores experiment
             'f' or 0 to return per-feature term scores experiment
+        min_appearances: int or None, optional
+            currently not used
         use_precision: bool, optional
             if True, return precision values (i.e. fraction of annotations for each feature contatining each term) as the scores (float range 0-1)
             if False, return total number of annotations containing the term for each feature (positive integer)
@@ -1783,6 +1771,9 @@ class DBBact(Database):
 
         newexp = Experiment(fs_array, sample_metadata=sm, feature_metadata=fm, description='Term scores')
         return newexp
+
+    # sample_term_scores() parameters docs, without the ones plot_term_pcoa() sets or documents by itself
+    ds.delete_params('dbbact.sample_term_scores.parameters', 'exp', 'term_type', 'ignore_exp', 'freq_weight', 'max_id', 'axis')
 
     def rank_enrichment(self, exp, field, term_type='term', ignore_exp=None, min_appearances=3, fdr_method='dsfdr', score_method='all_mean', method='spearman', alpha=0.1, use_term_pairs=False, max_id=None, random_seed=None):
         '''Get the list of terms significanly correlated/anti-correlated with the values in field for all bacteria.
@@ -2080,7 +2071,7 @@ class DBBact(Database):
         Parameters
         ----------
         exp: calour.AmpliconExperiment
-        ingore_exp: list of str, optional
+        ignore_exp: list of str, optional
             list of experiment ids to ignore in the analysis
         term_info: dict of {term (str): details {"total_annotations": float, "total_sequences": float}} (see dbbact rest-api /ontology/get_term_stats) or None, optional
             The statistics about each term. if None, the function will contact dbbact to get the term_info
@@ -2184,23 +2175,13 @@ class DBBact(Database):
             logger.warning('%d sequences not found in database data' % num_seqs_not_found)
         return res
 
+    @ds.with_indent(8)
     def get_enrichment_score(self, *kargs, **kwargs):
         '''Get f score, recall and precision for set of annotations
 
         Parameters
         ----------
-        annotations: dict of {annotationid (str): annotation(dict)}
-        seqannotations: list of (seqid, [annotation ids])
-        ingore_exp: list of str, optional
-            list of experiment ids to ignore in the analysis
-        term_info: dict of {term (str): details {"total_annotations": float, "total_sequences": float}} (see dbbact rest-api /ontology/get_term_stats) or None, optional
-            The statistics about each term. if None, the function will contact dbbact to get the term_info
-        term_types: list of str
-            the terms to calculate enrichment scores for. options are:
-            'single': each single term (i.e. 'feces')
-            'pairs': all term pairs (i.e. 'feces+homo sapiens')
-        threshold: float or None, optional
-            if not None, return only terms that are significantly enriched in the annotations compared to complete database null with p-val <= threshold
+        %(term_pairs.get_enrichment_score.parameters)s
 
         Returns
         -------
@@ -2213,6 +2194,7 @@ class DBBact(Database):
         '''
         return get_enrichment_score(*kargs, **kwargs)
 
+    @ds.with_indent(8)
     def show_enrichment_qt5(self, group1, group2=None, exp=None, max_id=None, group1_name=None, group2_name=None, **kwargs):
         '''Show enriched terms between group1 and group2 using a qt5 GUI
 
@@ -2234,35 +2216,14 @@ class DBBact(Database):
             If None, annotations are always queried from dbbact from each group and not stored for further queries.
         max_id: int or None, optional
             if not None, limit results to annotation ids <= max_id
-        **kwargs: additional parameters supplied to db_access.term_enrichment(). These include:
-        term_type : str or None (optional)
-            The type of annotation data to test for enrichment
-            options are:
-            'term' - ontology terms associated with each feature.
-            'parentterm' - ontology terms including parent terms associated with each feature.
-            'annotation' - the full annotation strings associated with each feature
-            'combined' - combine 'term' and 'annotation'
+
+        Keyword Arguments
+        -----------------
         ignore_exp: list of int or None or True, optional
             List of experiments to ignore in the analysis
             True to ignore annotations from the current experiment
             None (default) to use annotations from all experiments including the current one
-        min_appearances : int (optional)
-            The minimal number of times a term appears in order to include in output list.
-        fdr_method : str (optional)
-            The FDR method used for detecting enriched terms (permutation test). options are:
-            'dsfdr' (default): use the discrete FDR correction
-            'bhfdr': use Benjamini Hochbert FDR correction
-        score_method : str (optional)
-            The score method used for calculating the term score. Options are:
-            'all_mean' (default): mean over each experiment of all annotations containing the term
-            'sum' : sum of all annotations (experiment not taken into account)
-            'card_mean': use a null model keeping the number of annotations per each bacteria
-        random_seed: int or None
-            int to specify the random seed for numpy.random.
-        use_term_pairs: bool, optional
-            True to also test enrichment in pairs of terms (i.e. homo sapiens+feces, etc.)
-        focus_terms: list of str or None, optional
-            if not None, use only annotations containing all the terms in focus_terms
+        %(db_access.term_enrichment.parameters.no_g1_features|g2_features|all_annotations|seq_annotations|term_info|ignore_exp|method|transform_type)s
         '''
         from .enrichment_gui import show_enriched_terms_qt5
         show_enriched_terms_qt5(cdb=self, group1=group1, group2=group2, exp=exp, max_id=max_id, group1_name=group1_name, group2_name=group2_name, **kwargs)
@@ -2283,6 +2244,7 @@ class DBBact(Database):
         clog = getLogger('dbbact_calour')
         clog.setLevel(level)
 
+    @ds.with_indent(8)
     def sample_to_many_enrich(self, exp1, exp2, ignore_exp=True, min_appearance=2, include_shared=True, alpha=0.1, **kwargs):
         '''Find dbbact term enrichment comparing experiment sequences (COMMON bacteria) to all sequences in dbbact associated with the terms
 
@@ -2303,8 +2265,12 @@ class DBBact(Database):
             False: ignore sequences present in both background and experiment (remove from both groups)
         alpha: float, optional
             The FDR q-value for the enrichment test
-        **kwargs:
-            additional parameters for the dbbact_calour.enrichment() function
+
+        Keyword Arguments
+        -----------------
+        max_id: int or None, optional
+            if not None, limit results to annotation ids <= max_id
+        %(db_access.term_enrichment.parameters.no_g1_features|g2_features|all_annotations|seq_annotations|term_info|ignore_exp|alpha)s
 
         Returns
         -------
@@ -2362,6 +2328,7 @@ class DBBact(Database):
         cc = self.enrichment(aa, seqs1, bg_features=seqs2, ignore_exp=ignore_exp, alpha=alpha, **kwargs)
         return cc
 
+    @ds.with_indent(8)
     def plot_term_pcoa(self, exp, field=None, pc1=0, pc2=1, term_type='term', freq_weight='linear', normalize_terms=False, ignore_exp=True, max_id=None, n_components=10, show_field='_sample_id', size_field=None, size_scale=10, marker_field=None, marker_order=['o', 'v', 's', '*', 'p', 'D', '+', 'x', '.', 'X'], edgecolors='black', cmap=None, permute_samples=True, **kwargs):
         '''
         Parameters
@@ -2396,7 +2363,7 @@ class DBBact(Database):
         n_components: int, optional
             the number of PCA dimensions to calculate
         show_field: str or None, optional
-            if str, name of the field value to show on mouse hover (works only with %matploblib widget enabled)
+            if str, name of the field value to show on mouse hover (works only with %%matplotlib widget enabled)
             None - disable the mouse hover
         size_field: str or None, optional
             the field to use for the sample sizes (must be numeric)
@@ -2412,17 +2379,10 @@ class DBBact(Database):
             if None, automaticallly choose the colormap based on the numeric/categorical nature of the field parameter
         permute_samples: bool, optional
             if True, randomly permute the sample plotting order (to remove order-dependent artifacts)
-        **kwargs:
-            passed to dbbact-calour.dbbact.sample_term_scores(), Include:
-                use_precision: bool, optional (default is True)
-                    if True, return precision values (i.e. fraction of annotations for each feature contatining each term) as the scores (float range 0-1)
-                    if False, return total number of annotations containing the term for each feature (positive integer)
-                in_term_score : int (optional)
-                    The minimal score of a term in a feature in order to include in output (otherwise it is set to 0).
-                    Prior to the matrix multiplication, on the feature X term matrix, for each feature and term, the corresponding value in the matrix is set to 0 if score<min_term_score
-                    This is used prior to per-term normalization in order to reduce the effect of spurious terms (appearing in a small number of annotations for a given feature)
-                Use_term_pairs: bool, optional
-                    True to get all term pair annotations (i.e. human+feces etc.)
+
+        Keyword Arguments
+        -----------------
+        %(dbbact.sample_term_scores.parameters.no_exp|term_type|ignore_exp|freq_weight|max_id|axis)s
 
         Returns
         -------
