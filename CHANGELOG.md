@@ -1,3 +1,14 @@
+## v2026.12.29 (2026-12-29)
+
+### Fix
+
+- sample_term_scores() with term_type='fscore' now uses the ignore_exp parameter. Previously it was silently not used, and annotations from all experiments were included. NOTE: this can change the results of plot_term_pcoa(..., term_type='fscore'), since by default (ignore_exp=True) it now ignores the annotations of the current experiment
+
+### Docs
+
+- Functions passing **kwargs to other dbbact-calour functions (i.e. enrichment(), plot_term_pcoa(), add_all_annotations_to_exp()) now list all the supported parameters. The descriptions are filled automatically (using docrep) from the function receiving them
+- Fix misspelled parameter names in the docs (get_contaminant, ignore_exp, min_term_score, use_term_pairs)
+
 ## v2026.12.25 (2026-12-25)
 
 ### Fix
