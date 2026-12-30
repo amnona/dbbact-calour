@@ -1,3 +1,20 @@
+## v2026.12.31 (2026-12-31)
+
+### Feat
+
+- get_wordcloud_stats() and draw_wordcloud() accept get_parents=True to include also the ontology parent terms of the annotations. In this case, draw_wordcloud() shows only the terms with the highest f-score in each ontology family, and does not show the 'na' and 'dbbact root' terms. NOTE: this needs a dbBact server supporting the /ontology/get_family_graph endpoint
+- Add filter_family_terms(), to keep only the terms that do not have an ontology parent or child term with a higher f-score
+- Use loguru for the log messages if it is installed (pip install dbbact-calour[loguru]), otherwise the standard logging module. The log level is always the calour log level (ca.set_log_level())
+
+### Fix
+
+- The per-experiment annotation cache is loaded again if max_id differs from the one used for loading it, or if get_parents / get_taxonomy / get_term_info are supplied and differ. Previously the old annotations were silently used. NOTE: to limit an analysis to max_id, supply it in each function call (max_id=None uses all annotations, also if the annotations were previously loaded with a max_id)
+- get_wordcloud_stats() and draw_wordcloud() use only the supplied features when both exp and features are supplied. Previously all the experiment features were used. NOTE: this changes the results of such calls
+- get_wordcloud_stats() and draw_wordcloud() use max_id also when exp is not supplied. Previously it was silently not used
+- focus_terms in get_wordcloud_stats() and draw_wordcloud() does not modify the annotations stored in the experiment. Previously it affected all following analyses of the experiment
+- plot_term_annotations() does not fail when the annotation details include the ontology id
+- DBAccess.get_term_family_graph() uses the relation parameter. Previously it always returned both the parents and the children
+
 ## v2026.12.29 (2026-12-29)
 
 ### Fix
