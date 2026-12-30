@@ -1,10 +1,12 @@
 import importlib
 import os
 from logging.config import fileConfig
-from logging import getLogger, NOTSET, basicConfig
+from logging import getLogger, basicConfig
+
+from ._logging import USE_LOGURU
 
 __credits__ = "https://github.com/amnona/dbbact-calour/graphs/contributors"
-__version__ = '2026.12.29'
+__version__ = '2026.12.31'
 
 
 def get_resource_filename(package, resource):
@@ -16,25 +18,21 @@ def get_resource_filename(package, resource):
 
 # from .dbbact import DBBact
 
-# load the logger config
-try:
-	# get the logger config file location
-	log_file = get_resource_filename(__package__, 'log.cfg')
-	# log = path.join(path.dirname(path.abspath(__file__)), 'log.cfg')
-	# set the logger output according to log.cfg
-	# setting False allows other logger to print log.
-	fileConfig(log_file, disable_existing_loggers=False)
-except:
-	print('failed to load logging config file')
-	basicConfig(format='%(levelname)s:%(message)s')
+# load the logger config (only needed when using the standard logging module. loguru has its own handlers)
+if not USE_LOGURU:
+	try:
+		# get the logger config file location
+		log_file = get_resource_filename(__package__, 'log.cfg')
+		# set the logger output according to log.cfg
+		# setting False allows other logger to print log.
+		fileConfig(log_file, disable_existing_loggers=False)
+	except:
+		print('failed to load logging config file')
+		basicConfig(format='%(levelname)s:%(message)s')
 
 print('creating logger')
 logger = getLogger(__package__)
-# set the log level to the same as calour module if present
-try:
-	clog = getLogger('calour')
-	calour_log_level = clog.getEffectiveLevel()
-	if calour_log_level != NOTSET:
-		logger.setLevel(calour_log_level)
-except:
-	print('calour module not found for log level setting. Level not set')
+# use the calour logger as the parent, so the calour log level (i.e. ca.set_log_level()) is always used also for dbbact_calour.
+# This is the standard logging logger also when using loguru, since the log level is always taken from it (see _logging.py)
+# NOTE: do not set the level of the dbbact_calour loggers here, since it will override the calour level
+logger.parent = getLogger('calour')

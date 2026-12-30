@@ -69,5 +69,6 @@ setup(name='dbbact-calour',
       ],
       extras_require={'test': ["nose", "pep8", "flake8"],
                       'coverage': ["coverage"],
-                      'doc': ["Sphinx >= 1.4"]},
+                      'doc': ["Sphinx >= 1.4"],
+                      'loguru': ["loguru"]},
       )

@@ -1,44 +1,14 @@
 from collections import defaultdict
 import requests
 
-from logging import getLogger, NOTSET, basicConfig
-from logging.config import fileConfig
-from . import get_resource_filename
 
 from calour._doc import ds
+from ._logging import getLogger
 
 import numpy as np
 import scipy as sp
 
-# prepare the logging
 logger = getLogger(__name__)
-
-try:
-	# get the logger config file location
-	log = get_resource_filename(__name__, 'log.cfg')
-	# log = path.join(path.dirname(path.abspath(__file__)), 'log.cfg')
-	# set the logger output according to log.cfg
-	# setting False allows other logger to print log.
-	fileConfig(log, disable_existing_loggers=False)
-	# set the log level to same value as calour log level
-	clog = getLogger('calour')
-	calour_log_level = clog.getEffectiveLevel()
-	if calour_log_level != NOTSET:
-		logger.setLevel(calour_log_level)
-except:
-	print('FAILED loading logging config file %s' % log)
-	basicConfig(format='%(levelname)s:%(message)s')
-
-
-def debug(level, msg):
-	'''to make compatible with the scdb website
-	'''
-	if level < 4:
-		logger.debug(msg)
-	elif level < 7:
-		logger.info(msg)
-	else:
-		logger.warning(msg)
 
 
 @ds.get_sections(base='term_pairs.get_enrichment_score')
@@ -74,14 +44,14 @@ def get_enrichment_score(annotations, seqannotations, ignore_exp=[], term_info=N
 		the number of experiments where annotations for each term appear
 	reduced_f
 	'''
-	debug(2, 'getting enrichment scores from %d sequences' % len(seqannotations))
-	debug(1, 'getting recall')
+	logger.debug('getting enrichment scores from %d sequences' % len(seqannotations))
+	logger.debug('getting recall')
 	recall = get_recall(annotations, seqannotations, ignore_exp=ignore_exp, term_info=term_info, term_types=term_types, dbbact_server_url=dbbact_server_url)
-	debug(1, 'getting precision')
+	logger.debug('getting precision')
 	precision = get_precision(annotations, seqannotations, ignore_exp=ignore_exp, term_types=term_types, low_number_correction=low_number_correction)
-	debug(1, 'getting term count from get_enrichent_score()')
+	logger.debug('getting term count from get_enrichent_score()')
 	term_count = get_term_total_counts(annotations, seqannotations, ignore_exp=ignore_exp, term_types=term_types)
-	debug(1, 'calculating the enrichment scores')
+	logger.debug('calculating the enrichment scores')
 
 	fscore = {}
 	for cterm, crecall in recall.items():
@@ -177,7 +147,7 @@ def get_recall(annotations, seqannotations, method='exp-mean', ignore_exp=[], te
 	dict of {term (str): recall(float)}
 	'''
 	import itertools
-	debug(1, 'calculating recall')
+	logger.debug('calculating recall')
 	recall = defaultdict(float)
 
 	# get the term counts for all the terms and store in term_info
@@ -187,19 +157,21 @@ def get_recall(annotations, seqannotations, method='exp-mean', ignore_exp=[], te
 		termslist.append(cterms)
 	# we use this as much faster than multiple unions
 	all_terms = set(itertools.chain.from_iterable(termslist))
-	debug(1, 'total terms in all annotations: %d' % len(all_terms))
+	logger.debug('total terms in all annotations: %d' % len(all_terms))
 
 	if term_info is None:
-		debug(2, 'term_info was None, getting from dbbact')
+		logger.debug('term_info was None, getting from dbbact')
 		term_info = get_term_info(list(all_terms), term_types=term_types, dbbact_server_url=dbbact_server_url)
 		# term_info = get_term_info(all_terms_positive, term_types=term_types)
 	else:
-		debug(1, 'term_info already supplied')
+		logger.debug('term_info already supplied')
 
 	num_sequences = len(seqannotations)
-	debug(1, 'total sequences: %d' % num_sequences)
+	logger.debug('total sequences: %d' % num_sequences)
+	terms_not_in_info = set()
+	terms_total_exp_bad = set()
 	for cseq, cseq_annotations in seqannotations:
-		debug(1, 'processing seq %s' % cseq)
+		# logger.debug('processing seq %s' % cseq)
 		# for each term (in all the annotations), get all the experiments where it appears
 		cseq_term_exps = defaultdict(set)
 		for cannotationid in cseq_annotations:
@@ -211,24 +183,28 @@ def get_recall(annotations, seqannotations, method='exp-mean', ignore_exp=[], te
 			for cterm in terms:
 				cseq_term_exps[cterm].add(cexp)
 		# and add the normalized count
-		debug(1, 'going over exp list')
+		# logger.debug('going over exp list')
 		for cterm, cexplist in cseq_term_exps.items():
-			debug(1, 'processing term %s' % cterm)
+			# logger.debug('processing term %s' % cterm)
 			if cterm not in term_info:
-					debug(2, 'term %s not in term_info' % cterm)
+					# logger.debug('term %s not in term_info' % cterm)
+					terms_not_in_info.add(cterm)
 					continue
 			try:
 				observed = term_info[cterm]['total_experiments']
 				crecall = len(cexplist) / (observed + low_num_correction)
 			except:
 				observed = 0
-				debug(1, 'term %s does not have total_experiments ok' % cterm)
+				# logger.debug('term %s does not have total_experiments ok' % cterm)
 				# crecall = len(cexplist)
 				crecall = 0
+				terms_total_exp_bad.add(cterm)
 
 			recall[cterm] += crecall / num_sequences
-			debug(1, 'term %s observed in %s, total in db %s, recall %s' % (cterm, cexplist, observed, crecall))
-	debug(1, 'recall contains %d terms' % len(recall))
+			# logger.debug('term %s observed in %s, total in db %s, recall %s' % (cterm, cexplist, observed, crecall))
+	logger.debug('recall contains %d terms' % len(recall))
+	logger.debug('terms not in info: %s' % list(terms_not_in_info))
+	logger.debug('terms with bad total experiments: %s' % list(terms_total_exp_bad))
 	return recall
 
 
@@ -250,10 +226,10 @@ def get_term_info(terms, term_types=('single'), dbbact_server_url='https://api.d
 	term_info: dict of {term (str): details {"total_annotations": float, "total_sequences": float}} (see dbbact rest-api /ontology/get_term_stats)
 		The statistics about each term
 	'''
-	debug(2, 'getting term_info for %d terms' % len(terms))
+	logger.debug('getting term_info for %d terms' % len(terms))
 	res = requests.get(dbbact_server_url + '/ontology/get_term_stats', json={'terms': terms})
 	if res.status_code != 200:
-		debug(6, 'error encountered in get_term_stats: %s' % res.reason)
+		logger.warning('error encountered in get_term_stats: %s' % res.reason)
 		return []
 	ans = res.json()
 	term_info = ans.get('term_info')
@@ -362,7 +338,7 @@ def get_annotation_type_score(annotation):
 	elif anntationtype == 'contamination':
 		score = 1
 	else:
-		debug(4, 'unknown annotation type %s' % anntationtype)
+		logger.warning('unknown annotation type %s' % anntationtype)
 	return score
 
 
@@ -409,7 +385,20 @@ def get_terms(annotation, term_types=('single')):
 		# handle the contamination annotation as well
 		if annotation['annotationtype'] == 'contamination':
 			terms.append('contamination')
-		debug(1, 'found %d single terms for annotation %s' % (len(terms), annotation['annotationid']))
+		# logger.debug('found %d single terms for annotation %s' % (len(terms), annotation['annotationid']))
+
+		# handle the parent terms if available
+		# the parents include also the detail terms themselves, and different terms can share a parent, so add each term only once
+		found_terms = set(terms)
+		for ctype, cparents in annotation.get('parents', {}).items():
+			if ctype not in ('high', 'low', 'all'):
+				continue
+			for cterm in cparents:
+				if ctype == 'low':
+					cterm = '-' + cterm
+				if cterm not in found_terms:
+					found_terms.add(cterm)
+					terms.append(cterm)
 
 	if 'pairs' in term_types:
 		# add pairs. of the form (term1+term2) where term1 is before term2 alphabetically
@@ -423,12 +412,13 @@ def get_terms(annotation, term_types=('single')):
 				single_terms.append(cterm)
 			pairs = tessa(single_terms)
 			pairs = ['+'.join(sorted([x, y])) for (x, y) in pairs]
-			debug(1, 'found %d term pairs for annotation %s' % (len(pairs), annotation['annotationid']))
+			# logger.debug('found %d term pairs for annotation %s' % (len(pairs), annotation['annotationid']))
 			terms.extend(pairs)
 		else:
-			debug(1, 'too many terms (%d) for term pair calculation for annotation %s' % (len(details), annotation['annotationid']))
+			# logger.debug('too many terms (%d) for term pair calculation for annotation %s' % (len(details), annotation['annotationid']))
+			pass
 
-	debug(1, 'found %d total terms for annotation %s' % (len(terms), annotation['annotationid']))
+	# logger.debug('found %d total terms for annotation %s' % (len(terms), annotation['annotationid']))
 	return terms
 
 
@@ -476,8 +466,8 @@ def get_term_pvals(annotations, seqannotations, term_info=None, ignore_exp=[], t
 
 	# TODO: fix this!!!!
 	total_db_annotations = 3925
-	debug(2, 'total db annotations: %d' % total_db_annotations)
-	debug(2, 'total annotations: %d' % total_annotations)
+	logger.debug('total db annotations: %d' % total_db_annotations)
+	logger.debug('total annotations: %d' % total_annotations)
 	pvals = {}
 	for cterm, cterm_counts in term_counts.items():
 		if cterm not in term_info:
